@@ -5,7 +5,9 @@
   inputs,
   ...
 }:
-
+let
+  nodejs = pkgs.nodejs_22;
+in
 {
   # https://devenv.sh/basics/
   env.GREET = "Alook AI";
@@ -16,7 +18,7 @@
   # https://devenv.sh/languages/
   languages.javascript = {
     enable = true;
-    package = pkgs.nodejs_22;
+    package = nodejs;
   };
 
   # https://devenv.sh/processes/
@@ -26,10 +28,21 @@
   # services.postgres.enable = true;
 
   # https://devenv.sh/scripts/
-  scripts.hello.exec = ''
-    echo Welcome to
-    echo $GREET | ${pkgs.figlet}/bin/figlet -f slant | ${pkgs.lolcat}/bin/lolcat
-  '';
+  scripts = {
+    hello.exec = ''
+      echo Welcome to
+      echo $GREET | ${pkgs.figlet}/bin/figlet -f slant | ${pkgs.lolcat}/bin/lolcat
+    '';
+    stop.exec = ''
+      ${nodejs}/bin/npx @alook/app stop
+    '';
+    start.exec = ''
+      ${nodejs}/bin/npx @alook/app start
+    '';
+    onboard.exec = ''
+      ${nodejs}/bin/npx @alook/app onboard
+    '';
+  };
 
   # https://devenv.sh/basics/
   enterShell = ''
