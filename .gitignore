@@ -44,3 +44,14 @@ src/storybook/public/preview/attachment.html
 src/storybook/public/preview/attachment-tall.html
 src/storybook/public/favicon.ico
 src/storybook/.audit-report/
+
+# Devenv
+.devenv*
+devenv.local.nix
+devenv.local.yaml
+
+# direnv
+.direnv
+
+# pre-commit
+.pre-commit-config.yaml
