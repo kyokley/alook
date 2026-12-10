@@ -7,6 +7,8 @@
 }:
 let
   nodejs = pkgs.nodejs_22;
+  alook_app = "@alook/app";
+  alook_daemon = "@alook/daemon@0.1.90";
 in
 {
   # https://devenv.sh/basics/
@@ -34,13 +36,16 @@ in
       echo $GREET | ${pkgs.figlet}/bin/figlet -f slant | ${pkgs.lolcat}/bin/lolcat
     '';
     stop.exec = ''
-      ${nodejs}/bin/npx @alook/app stop
+      ${nodejs}/bin/npx ${alook_app} stop
     '';
     start.exec = ''
-      ${nodejs}/bin/npx @alook/app start
+      ${nodejs}/bin/npx ${alook_app} start
     '';
     onboard.exec = ''
-      ${nodejs}/bin/npx @alook/app onboard
+      ${nodejs}/bin/npx ${alook_app} onboard
+    '';
+    daemon.exec = ''
+      ${nodejs}/bin/npx --yes ${alook_daemon} daemon "$@"
     '';
   };
 
