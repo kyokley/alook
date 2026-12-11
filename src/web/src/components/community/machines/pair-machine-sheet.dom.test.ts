@@ -369,6 +369,11 @@ describe("PairMachineSheet desktop daemon integration", () => {
   it("keeps explicit endpoints only for local development", async () => {
     mocks.isLocalServiceEnvironment.mockReturnValue(true)
     vi.stubGlobal("location", { origin: "http://localhost:3000" })
+    mocks.apiFetch.mockImplementation((url: string) => {
+      if (url === "/api/community/machines/pair") return Promise.resolve({ tokenId: "cmt_local_token", expiresAt: "soon" })
+      if (url === "/api/ws/token") return Promise.resolve({ wsPort: 15212 })
+      throw new Error(`Unexpected request: ${url}`)
+    })
 
     const renderer = render(React.createElement(PairMachineSheet, {
       open: true,
@@ -378,10 +383,70 @@ describe("PairMachineSheet desktop daemon integration", () => {
       connectedHostname: null,
     }))
 
+    fireEvent.click(renderer.getByRole("tab", { name: "Manual setup" }))
     const command = (await renderer.findByTestId(tid.machinePairCommand)).textContent ?? ""
     expect(command).toContain("npx --yes @alook/daemon@latest daemon start --machine-key cmt_local_token")
     expect(command).toContain("--server-url http://localhost:3000")
-    expect(command).toContain("--ws-url ws://localhost:8788/api/ws/community-daemon")
+    expect(command).toContain("--ws-url ws://localhost:15212/api/ws/community-daemon")
+    expect(command).not.toContain("8788")
+    expect(mocks.apiFetch.mock.calls.map(([url]) => url)).toEqual([
+      "/api/community/machines/pair",
+      "/api/ws/token",
+    ])
+  })
+
+  it("keeps local setup unavailable during runtime port lookup and retries lookup failures", async () => {
+    mocks.isLocalServiceEnvironment.mockReturnValue(true)
+    vi.stubGlobal("location", { origin: "http://localhost:15210" })
+    let finishPort!: (value: { wsPort: number }) => void
+    let portLookups = 0
+    mocks.apiFetch.mockImplementation((url: string) => {
+      if (url === "/api/community/machines/pair") return Promise.resolve({ tokenId: "cmt_local_token", expiresAt: "soon" })
+      if (url === "/api/ws/token") {
+        portLookups += 1
+        if (portLookups === 1) return Promise.reject(new Error("runtime config unavailable"))
+        return new Promise(resolve => { finishPort = resolve })
+      }
+      throw new Error(`Unexpected request: ${url}`)
+    })
+    const renderer = render(React.createElement(PairMachineSheet, {
+      open: true, onOpenChange: vi.fn(), pendingTokenId: "cmt_local_token", setPendingTokenId: vi.fn(), connectedHostname: null,
+    }))
+
+    fireEvent.click(renderer.getByRole("tab", { name: "Manual setup" }))
+    await waitFor(() => expect(renderer.getByTestId(tid.machinePairRetry)).toBeInTheDocument())
+    expect(renderer.queryByTestId(tid.machinePairCommand)).not.toBeInTheDocument()
+    fireEvent.click(renderer.getByTestId(tid.machinePairRetry))
+    await waitFor(() => expect(portLookups).toBe(2))
+    expect(renderer.queryByTestId(tid.machinePairCommand)).not.toBeInTheDocument()
+    await act(async () => { finishPort({ wsPort: 15212 }) })
+    expect(await renderer.findByTestId(tid.machinePairCommand)).toHaveTextContent("--ws-url ws://localhost:15212/api/ws/community-daemon")
+  })
+
+  it("falls back to the bundled WebSocket port when runtime configuration omits it", async () => {
+    mocks.isLocalServiceEnvironment.mockReturnValue(true)
+    mocks.apiFetch.mockImplementation((url: string) => {
+      if (url === "/api/community/machines/pair") return Promise.resolve({ tokenId: "cmt_local_token", expiresAt: "soon" })
+      if (url === "/api/ws/token") return Promise.resolve({})
+      throw new Error(`Unexpected request: ${url}`)
+    })
+    const renderer = render(React.createElement(PairMachineSheet, {
+      open: true, onOpenChange: vi.fn(), pendingTokenId: "cmt_local_token", setPendingTokenId: vi.fn(), connectedHostname: null,
+    }))
+
+    fireEvent.click(renderer.getByRole("tab", { name: "Manual setup" }))
+    expect(await renderer.findByTestId(tid.machinePairCommand)).toHaveTextContent("--ws-url ws://localhost:8788/api/ws/community-daemon")
+  })
+
+  it("does not request runtime WebSocket configuration for production commands", async () => {
+    mocks.isLocalServiceEnvironment.mockReturnValue(false)
+    mocks.isTauri.mockReturnValue(false)
+    render(React.createElement(PairMachineSheet, {
+      open: true, onOpenChange: vi.fn(), pendingTokenId: "cmt_production_token", setPendingTokenId: vi.fn(), connectedHostname: null,
+    }))
+
+    await waitFor(() => expect(mocks.apiFetch).toHaveBeenCalledOnce())
+    expect(mocks.apiFetch.mock.calls[0][0]).toBe("/api/community/machines/pair")
   })
 })
 

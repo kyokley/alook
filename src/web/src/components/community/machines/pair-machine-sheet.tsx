@@ -42,7 +42,7 @@ function resolveDaemonTag(daemonVersion?: string | null): string {
   return trimmed && SEMVER_VERSION_RE.test(trimmed) ? trimmed : "latest"
 }
 
-export function buildPairCommand(machineKey: string, machineId?: string, daemonVersion?: string | null): string {
+export function buildPairCommand(machineKey: string, machineId?: string, daemonVersion?: string | null, wsPort?: number): string {
   const isLocal = isLocalServiceEnvironment()
   const bin = `npx --yes @alook/daemon@${resolveDaemonTag(daemonVersion)} daemon`
   const action = machineId
@@ -50,12 +50,12 @@ export function buildPairCommand(machineKey: string, machineId?: string, daemonV
     : `start --machine-key ${machineKey}`
   const command = `${bin} ${action}`
   if (!isLocal) return command
-  const { serverUrl, wsUrl } = pairEndpoints()
+  const { serverUrl, wsUrl } = pairEndpoints(wsPort)
   return `${command} --server-url ${serverUrl} --ws-url ${wsUrl}`
 }
 
-function pairEndpoints(): { serverUrl: string; wsUrl: string } {
-  const wsUrl = websocketUrl("community-daemon", { local: true, port: WS_DO_PORT_DEFAULT })
+function pairEndpoints(wsPort?: number): { serverUrl: string; wsUrl: string } {
+  const wsUrl = websocketUrl("community-daemon", { local: true, port: wsPort ?? WS_DO_PORT_DEFAULT })
   return { serverUrl: location.origin, wsUrl }
 }
 
@@ -109,7 +109,13 @@ export function PairMachineSheet({
       const endpoint = mode.kind === "reconnect" ? `/api/community/machines/${mode.machineId}/reconnect` : "/api/community/machines/pair"
       const result = await origin.request<{ tokenId: string; expiresAt: string }>(token, endpoint, { method: "POST", signal: assert.signal, assertActive: assert })
       assert()
-      return result
+      const runtime = isLocalServiceEnvironment()
+        ? await origin.request<{ wsPort?: number }>(token, "/api/ws/token", {
+          method: "GET", cache: "no-store", signal: assert.signal, assertActive: assert,
+        })
+        : null
+      assert()
+      return { ...result, wsPort: runtime?.wsPort }
     },
   })
   const generating = generation.isPending && generation.variables?.assert.signal === source.signal
@@ -187,7 +193,12 @@ export function PairMachineSheet({
   const connectTimedOutActive = connectTimedOut && started && !connectedHostname
   const launchError = currentLaunch && launch.error && !(launch.error instanceof DOMException && launch.error.name === "AbortError")
     ? nativeErrorMessage(launch.error, "Couldn't start the local connector. Run the command below in a terminal instead.") : null
-  const command = pendingTokenId ? buildPairCommand(pendingTokenId, mode.kind === "reconnect" ? mode.machineId : undefined, daemonVersion) : ""
+  const currentGeneration = generation.variables?.assert.signal === source.signal && generation.data?.tokenId === pendingTokenId
+    ? generation.data
+    : null
+  const command = pendingTokenId && (!isLocalServiceEnvironment() || currentGeneration)
+    ? buildPairCommand(pendingTokenId, mode.kind === "reconnect" ? mode.machineId : undefined, daemonVersion, currentGeneration?.wsPort)
+    : ""
   const copyCommand = async () => {
     if (!command) return
     const assert = source.capture()
