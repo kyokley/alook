@@ -1,0 +1,18 @@
+diff --git a/src/app/src/lib/install.ts b/src/app/src/lib/install.ts
+--- a/src/app/src/lib/install.ts
++++ b/src/app/src/lib/install.ts
+@@ -1,4 +1,4 @@
+-import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync } from "fs";
++import { chmodSync, cpSync, existsSync, lstatSync, mkdirSync, readdirSync } from "fs";
+ import { dirname, join, relative } from "path";
+ import { fileURLToPath } from "url";
+ import { SELF_HOSTED_DIR } from "./constants.js";
+@@ -67,5 +67,8 @@
+   const src = bundledDir();
+   mkdirSync(SELF_HOSTED_DIR, { recursive: true });
+   cpSync(src, SELF_HOSTED_DIR, { recursive: true });
++  for (const file of bundledFiles(src)) {
++    chmodSync(join(SELF_HOSTED_DIR, file), 0o600);
++  }
+   console.log(`Installed to ${SELF_HOSTED_DIR}`);
+ }

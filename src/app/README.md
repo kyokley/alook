@@ -116,6 +116,53 @@ ALOOK_PROJECT_ROOT=/path/to/alook npx @alook/app onboard
 - Node.js >= 22.12
 - A supported agent runtime such as Claude Code, Codex, OpenCode, Pi, or Cursor
 
+## Nix and Docker
+
+The repository flake uses flake-parts and builds the self-hosted app from this
+checkout, including its web/Worker bundles and embedded daemon CLI. Outputs are
+available for `x86_64-linux` and `aarch64-linux`. `nix build` selects the app by
+default.
+
+```bash
+nix build .#alook
+./result/bin/alook-app --help
+./result/bin/alook-app onboard
+```
+
+Build and load the Docker image from the same package:
+
+```bash
+nix build .#docker --out-link result-docker
+docker load < result-docker
+docker run --rm --init --name alook \
+  -p 127.0.0.1:15210:15210 \
+  -p 127.0.0.1:15212:15212 \
+  -v alook-data:/data \
+  alook:0.1.90
+```
+
+Use the image tag printed by `docker load` when the project version changes.
+With no arguments, the container installs or refreshes its bundled services,
+applies database migrations, and starts the services in foreground. Open
+`http://localhost:15210`. Stop it with `docker stop alook`.
+
+The `/data` volume holds the database, generated secrets, installed bundles, and
+daemon state. Keep it across image upgrades and use it with only one running
+container at a time. The container runs as UID/GID `1000:1000`; bind-mounted
+directories must be writable by that user.
+
+Arguments override server startup and go directly to the app CLI:
+
+```bash
+docker run --rm alook:0.1.90 --help
+```
+
+The image does not install coding-agent runtimes or their credentials. Pair an
+external daemon for agent execution, or supply a runtime separately. This runs
+the existing local-mode services, not a Cloudflare production deployment; keep
+the published web and WebSocket ports on loopback unless you configure secure
+remote access.
+
 ## Limitations
 
 - Email send/receive is not available in local mode

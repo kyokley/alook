@@ -35,14 +35,17 @@ in
       echo Welcome to
       echo $GREET | ${pkgs.figlet}/bin/figlet -f slant | ${pkgs.lolcat}/bin/lolcat
     '';
+    alook.exec = ''
+      nix run .#alook -- "$@"
+    '';
     stop.exec = ''
-      ${nodejs}/bin/npx ${alook_app} stop
+      alook stop
     '';
     start.exec = ''
-      ${nodejs}/bin/npx ${alook_app} start
+      alook start
     '';
     onboard.exec = ''
-      ${nodejs}/bin/npx ${alook_app} onboard
+      alook onboard
     '';
     daemon.exec = ''
       ${nodejs}/bin/npx --yes ${alook_daemon} daemon "$@"
