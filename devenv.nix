@@ -41,17 +41,21 @@ in
     alook.exec = ''
       nix run .#alook -- "$@"
     '';
-    stop.exec = ''
-      alook stop
+    down.exec = ''
+      ${pkgs.podman}/bin/podman compose down "$@"
     '';
-    start.exec = ''
-      alook start
+    up.exec = ''
+      ${pkgs.podman}/bin/podman compose up "$@"
     '';
     onboard.exec = ''
       alook onboard
     '';
     daemon.exec = ''
       ${nodejs}/bin/npx --yes ${alook_daemon} daemon "$@"
+    '';
+    build.exec = ''
+      nix build .#docker
+      ${pkgs.podman}/bin/podman load < result
     '';
   };
 
