@@ -1,0 +1,15 @@
+services:
+  alook:
+    image: alook:0.1.90
+    pull_policy: never
+    init: true
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:15210:15210"
+      - "127.0.0.1:15212:15212"
+    volumes:
+      - alook-data:/data
+
+volumes:
+  alook-data:
+    driver: local

@@ -15,7 +15,10 @@ in
   env.GREET = "Alook AI";
 
   # https://devenv.sh/packages/
-  packages = [];
+  packages = [
+    pkgs.podman
+    pkgs.podman-compose
+  ];
 
   # https://devenv.sh/languages/
   languages.javascript = {

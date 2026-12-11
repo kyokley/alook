@@ -151,6 +151,29 @@ daemon state. Keep it across image upgrades and use it with only one running
 container at a time. The container runs as UID/GID `1000:1000`; bind-mounted
 directories must be writable by that user.
 
+### Docker Compose
+
+After building and loading the image above, run from the repository root:
+
+```bash
+docker compose up -d
+docker compose logs -f alook
+docker compose down
+```
+
+`docker-compose.yml` publishes web port `15210` and WebSocket port `15212` on
+`127.0.0.1` only. It uses the local image without pulling from a registry and
+restarts the service unless explicitly stopped. Update its `image` tag when
+building another version.
+
+Compose stores `/data` in its project-scoped `alook-data` volume using Docker's
+local driver. This is separate from the unprefixed `alook-data` volume in the
+`docker run` example. `docker compose down` preserves the volume for the next
+startup. `docker compose down --volumes` permanently deletes the database,
+secrets, and other persisted state.
+
+### CLI arguments
+
 Arguments override server startup and go directly to the app CLI:
 
 ```bash
