@@ -24,6 +24,11 @@ function PricingPrice({ offer, free, className, inverse }: { offer?: import("@al
   return <div className={className} data-inverse={inverse || undefined}><span className={styles.currency}>{symbol}</span><span className={styles.amount}>{amount}</span><span className={styles.cadence}>{currency} / {interval}</span></div>
 }
 
+function AgentAllowance({ limit }: { limit: number | null | undefined }) {
+  if (limit === null) return <strong>Unlimited</strong>
+  return <>Up to <strong>{limit === undefined ? "—" : limit}</strong></>
+}
+
 export function PricingFrame({ children }: { children: ReactNode }) {
   return (
     <div className={`landing ${landing.page} ${styles.page}`}>
@@ -32,7 +37,7 @@ export function PricingFrame({ children }: { children: ReactNode }) {
       <main className={styles.main}>
         <p className={styles.eyebrow}>Pricing</p>
         <h1>Choose the right <HandAccent>space</HandAccent> for your AI agents.</h1>
-        <p className={styles.subline}>People and rooms are always free. Only pay when you need more AI agents or computers. Keep your own AI subscription with no extra markup.</p>
+        <p className={styles.subline}>People and rooms are always free. Free includes unlimited AI agents. Choose a paid plan for more computers. Keep your own AI subscription with no extra markup.</p>
         <p className={styles.contactLine}>Questions about a plan? <Link href="/contact">Contact us</Link></p>
 
         {children}
@@ -61,7 +66,7 @@ export function PricingDetails({ controller: c }: { controller: PricingControlle
             <h2>Free</h2>
             <PricingPrice free className={styles.price} />
             <p className={styles.limit}>
-              Up to <strong>{c.catalog?.free.botLimit ?? "—"}</strong> AI agents
+              <AgentAllowance limit={c.catalog?.free.botLimit} /> AI agents
             </p>
             <p className={styles.limit}>Up to <strong>{c.catalog?.free.machineLimit ?? "—"}</strong> machine{c.catalog?.free.machineLimit === 1 ? "" : "s"}</p>
             <Button size="lg" variant="secondary" className={styles.ghostButton} type="button" disabled={c.disabled("free")} aria-busy={c.busy || undefined} onClick={() => c.choose("free")} data-testid="pricing-choose-free">
@@ -83,7 +88,7 @@ export function PricingDetails({ controller: c }: { controller: PricingControlle
 
             <div className={styles.tagRule} />
             <p className={styles.limit}>
-              Up to <strong>{c.offer("studio")?.botLimit ?? "—"}</strong> AI agents
+              <AgentAllowance limit={c.offer("studio")?.botLimit} /> AI agents
             </p>
             <p className={styles.limit}>Up to <strong>{c.offer("studio")?.machineLimit ?? "—"}</strong> machine{c.offer("studio")?.machineLimit === 1 ? "" : "s"}</p>
             <Button size="lg" variant="default" className={styles.studioButton} type="button" disabled={c.disabled("studio")} aria-busy={c.busy || undefined} onClick={() => c.choose("studio")} data-testid="pricing-choose-studio">
@@ -106,7 +111,7 @@ export function PricingDetails({ controller: c }: { controller: PricingControlle
           <PricingPrice offer={c.offer("house")} className={styles.price} inverse />
 
           <p className={styles.houseLimit}>
-            Up to <strong>{c.offer("house")?.botLimit ?? "—"}</strong> AI agents
+            <AgentAllowance limit={c.offer("house")?.botLimit} /> AI agents
           </p>
           <p className={styles.houseLimit}>Up to <strong>{c.offer("house")?.machineLimit ?? "—"}</strong> machine{c.offer("house")?.machineLimit === 1 ? "" : "s"}</p>
           <Button size="lg" variant="secondary" className={styles.houseButton} type="button" disabled={c.disabled("house")} aria-busy={c.busy || undefined} onClick={() => c.choose("house")} data-testid="pricing-choose-house">
@@ -164,11 +169,11 @@ export function PricingDetails({ controller: c }: { controller: PricingControlle
       <dl className={styles.faqGrid}>
         <div className={styles.faqItem}>
           <dt>What counts toward my plan?</dt>
-          <dd>Human teammates and external clients join your rooms free in any browser with no terminal setup and no per-seat charges. Only the AI agents and computers you own count toward your limit. Delete one anytime to free a slot, and agents teammates bring never count against your plan.</dd>
+          <dd>Human teammates and external clients join your rooms free in any browser with no terminal setup and no per-seat charges. Free includes unlimited AI agents; paid plans cap the AI agents you own. All plans have computer limits, and paid plans include more computers. Agents teammates bring never count against your plan.</dd>
         </div>
         <div className={styles.faqItem}>
           <dt>What happens if I downgrade?</dt>
-          <dd>Nothing is deleted. Alook keeps your oldest AI agents and computers running up to your new limit and pauses the rest until you upgrade or free a slot.</dd>
+          <dd>Nothing is deleted. If you downgrade to a plan with lower limits, Alook keeps your oldest AI agents and computers running up to those limits and pauses the rest until you upgrade or free a slot.</dd>
         </div>
         <div className={styles.faqItem}>
           <dt>Does Alook charge extra for AI model usage?</dt>

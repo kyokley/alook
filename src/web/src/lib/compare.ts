@@ -99,7 +99,7 @@ export const COMPARE_PAGES: readonly ComparisonPage[] = [
         "Your local folders stay private on macOS, Windows, or Linux, and passwords are stripped on your computer before anything is sent.",
         "Reuse the Claude Code, Codex, or Cursor plans you already pay for, plus 6 more local AI tools.",
         "Invite teammates and clients into shared channels and threads by link. They only see the rooms you invite them to.",
-        "Open-source workspace, free up to 3 bots with no credit card, and self-hostable when needed.",
+        "Open-source workspace with unlimited AI agents on the free plan, no credit card, and self-hosting when needed.",
       ],
     },
     chooseCompetitor: {

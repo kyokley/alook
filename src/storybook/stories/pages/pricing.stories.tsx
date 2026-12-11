@@ -5,7 +5,7 @@ import { PricingDetails, PricingFrame } from "@/app/pricing/pricing-view"
 import type { PricingController } from "@/app/pricing/pricing-client"
 
 const catalog: PublicPricing = {
-  free: { plan: { id: "free", displayName: "Free" }, botLimit: 2, machineLimit: 1 },
+  free: { plan: { id: "free", displayName: "Free" }, botLimit: null, machineLimit: 1 },
   offers: [
     { priceId: "preview-house", botLimit: 5, machineLimit: 2, plan: { id: "house", displayName: "House" }, unitAmount: 1200, currency: "usd", interval: "month", intervalCount: 1 },
     { priceId: "preview-studio", botLimit: 15, machineLimit: 5, plan: { id: "studio", displayName: "Studio" }, unitAmount: 3900, currency: "usd", interval: "month", intervalCount: 1 },

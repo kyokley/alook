@@ -28,7 +28,7 @@ const offers = [
   { plan: { id: "studio", displayName: "Studio" }, botLimit: 10, machineLimit: 5, priceId: "price_server_studio", unitAmount: 2000, currency: "usd", interval: "month", intervalCount: 1 },
   { plan: { id: "house", displayName: "House" }, botLimit: 40, machineLimit: 10, priceId: "price_server_house", unitAmount: 4000, currency: "usd", interval: "month", intervalCount: 1 },
 ]
-const catalog = { free: { plan: { id: "free", displayName: "Free" }, botLimit: 3, machineLimit: 1 }, offers }
+const catalog = { free: { plan: { id: "free", displayName: "Free" }, botLimit: null, machineLimit: 1 }, offers }
 const free = { plan: catalog.free.plan, isFounder: false, subscription: null, offers }
 const subscription = { plan: offers[0].plan, status: "active", currentPeriodEnd: null, cancelAt: null, scheduledChange: null }
 
@@ -230,10 +230,12 @@ it("shows machine and bot allowances supplied by the catalog with plain-English 
   const ui = render(<PricingClient />)
   expect(await ui.findByText((_text, el) => el?.tagName === "P" && el.textContent === "Up to 7 machines")).toBeInTheDocument()
   expect(ui.getByText((_text, el) => el?.tagName === "P" && el.textContent === "Up to 1 machine")).toBeInTheDocument()
-  expect(ui.getByText((_text, el) => el?.tagName === "P" && el.textContent === "Up to 3 AI agents")).toBeInTheDocument()
-  expect(ui.getByText("People and rooms are always free. Only pay when you need more AI agents or computers. Keep your own AI subscription with no extra markup.")).toBeInTheDocument()
+  expect(ui.getByText((_text, el) => el?.tagName === "P" && el.textContent === "Unlimited AI agents")).toBeInTheDocument()
+  expect(ui.getByText("People and rooms are always free. Free includes unlimited AI agents. Choose a paid plan for more computers. Keep your own AI subscription with no extra markup.")).toBeInTheDocument()
   expect(ui.getByText("Slack, Telegram, Feishu/Lark & WeChat.")).toBeInTheDocument()
-  expect(ui.getByText(/delete one anytime to free a slot/i)).toBeInTheDocument()
+  expect(ui.getByText((_text, el) => el?.tagName === "P" && el.textContent === "Up to 10 AI agents")).toBeInTheDocument()
+  expect(ui.getByText((_text, el) => el?.tagName === "P" && el.textContent === "Up to 40 AI agents")).toBeInTheDocument()
+  expect(ui.getByText((_text, el) => el?.tagName === "DD" && /All plans have computer limits, and paid plans include more computers/.test(el.textContent ?? ""))).toBeInTheDocument()
 })
 
 
