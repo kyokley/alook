@@ -146,6 +146,15 @@ describe("bot creation requests on real migrated SQLite", () => {
     expect((await decideCreationRequest(db, "owner", "r1", "decline")).row.status).toBe("approved")
     expect(count()).toBe(3)
   })
+  it("submits and approves a bulk request beyond the free-plan agent limit", async () => {
+    sqlite.exec("UPDATE product_plan_entitlement SET value_json='null' WHERE plan_id='free' AND entitlement_key='bots.max'")
+    const bots = Array.from({ length: 4 }, (_, index) => proposal(`Free ${index}`))
+    await submitCreationRequest(db, "owner", "requester", { requestId: "unlimited-free", bots })
+    const result = await decideCreationRequest(db, "owner", "unlimited-free", "approve")
+
+    expect(result.row.status).toBe("approved")
+    expect(count()).toBe(5)
+  })
   it("does not rewrite historical approved identities when their proposal IDs differ", async () => {
     await submitCreationRequest(db, "owner", "requester", { requestId: "legacy", bots: [proposal("Legacy")] })
     const approved = await decideCreationRequest(db, "owner", "legacy", "approve")

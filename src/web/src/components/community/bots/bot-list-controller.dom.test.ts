@@ -479,6 +479,17 @@ describe("useBotListController", () => {
     expect(latest.createOpen).toBe(false)
   })
 
+  it("allows bot creation on an unlimited free plan with more than three owned bots", () => {
+    mocks.target = null
+    mocks.isFounder = false
+    mocks.planSummary = { ...mocks.planSummary, limit: null, ownedCount: 8 }
+    render()
+    expect(latest.isCreateDisabled).toBe(false)
+    act(() => latest.openCreate())
+    expect(latest.createOpen).toBe(true)
+    expect(latest.billingOpen).toBe(false)
+  })
+
   it.each([false, true])("does not infer capacity without an exhausted loaded plan (loaded=%s)", (loaded) => {
     mocks.target = null
     mocks.botsDataReady = loaded

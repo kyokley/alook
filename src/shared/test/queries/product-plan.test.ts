@@ -141,6 +141,55 @@ describe("generic product plan entitlement queries", () => {
     })
   })
 
+  it("treats a valid null bot entitlement as unlimited through capacity and plan reconciliation", async () => {
+    seedPlan(sqlite, { id: "free", displayName: "Free", isDefault: true, botsMax: "null" })
+    seedPlan(sqlite, { id: "paid", displayName: "Paid", botsMax: "10" })
+    seedHuman(sqlite, "owner", "paid")
+    for (let index = 0; index < 5; index++) {
+      seedBot(sqlite, "owner", `bot_${index}`, `2026-01-0${index + 1}`, true)
+    }
+
+    await expect(productPlanQuery.assignUserPlan(db as never, "owner", "free")).resolves.toMatchObject({
+      plan: { id: "free" },
+      limit: null,
+      deactivatedBotIds: [],
+    })
+    await expect(productPlanQuery.getBotCapacitySummary(db as never, "owner")).resolves.toMatchObject({
+      limit: null,
+      ownedCount: 5,
+      activeCount: 5,
+    })
+  })
+
+  it("resolves explicit null as unlimited and rejects malformed bot quotas", async () => {
+    seedPlan(sqlite, { id: "null", isDefault: true, botsMax: "null" })
+    seedPlan(sqlite, { id: "malformed", botsMax: '"bad"' })
+    seedHuman(sqlite, "owner")
+
+    await expect(productPlanQuery.resolveBotsMaxForUser(db as never, "owner")).resolves.toMatchObject({
+      value: null,
+    })
+    await expect(productPlanQuery.assignUserPlan(db as never, "owner", "malformed"))
+      .rejects.toMatchObject({ reason: "entitlement_malformed" })
+  })
+
+  it("activates a bot above the former free cap when its limit is null", async () => {
+    const { setBotActive } = await import("../../src/db/queries/community/bot")
+    seedPlan(sqlite, { id: "free", displayName: "Free", isDefault: true, botsMax: "null" })
+    seedHuman(sqlite, "owner")
+    for (let index = 0; index < 4; index++) {
+      seedBot(sqlite, "owner", `active_${index}`, `2026-01-0${index + 1}`, true)
+    }
+    seedBot(sqlite, "owner", "target", "2026-01-05", false)
+
+    await expect(setBotActive(db as never, "target", "owner", true)).resolves.toMatchObject({
+      state: "updated",
+      bot: { id: "target", isActive: true },
+    })
+    expect(sqlite.prepare("SELECT COUNT(*) AS n FROM community_bot_binding WHERE is_active = 1").get())
+      .toEqual({ n: 5 })
+  })
+
   it("resolves a newly inserted plan and structured entitlement without application branching", async () => {
     seedPlan(sqlite, { id: "new-tier", displayName: "New Tier", botsMax: "17" })
     seedHuman(sqlite, "owner", "new-tier")

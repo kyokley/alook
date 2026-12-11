@@ -115,6 +115,13 @@ describe("renderBotListOverlaySlots", () => {
     expect(renderBotListOverlaySlots(controller()).create.props.onAskBotToCreate).toBeUndefined()
   })
 
+  it("passes an unlimited capacity through to the billing sheet", () => {
+    const billing = renderBotListOverlaySlots(controller({
+      planSummary: { plan: { id: "free", displayName: "Free" }, activeCount: 7, ownedCount: 8, limit: null },
+    }))
+    expect(billing.billing.props.limit).toBeNull()
+  })
+
   it("returns all named elements without an aggregate reconciliation boundary", () => {
     const emptySlots = renderBotListOverlaySlots(controller())
     expect(emptySlots.bug).toBeNull()

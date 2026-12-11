@@ -52,4 +52,12 @@ describe("BotActiveSummary", () => {
     expect(view.container.querySelector('[pathLength="100"]')).toHaveAttribute("stroke-dasharray", "0 100")
     expect(view.getByRole("button", { name: "Active Bots: 0 of 3 allowed, 0 owned, Free plan" })).toBeEnabled()
   })
+
+  it("shows unlimited capacity without a fake cap or progress", async () => {
+    const view = render(<BotActiveSummary summary={{ ...summary, activeCount: 8, ownedCount: 12, limit: null }} />)
+    await setupUser().click(view.getByRole("button", { name: "Active Bots: 8 active, unlimited, 12 owned, Free plan" }))
+    expect(view.getByLabelText("8 active bots; unlimited capacity")).toBeInTheDocument()
+    expect(view.getByLabelText("8 active bots; unlimited capacity")).toHaveTextContent("8 / Unlimited")
+    expect(view.container.querySelector('[pathLength="100"]')).toHaveAttribute("stroke-dasharray", "0 100")
+  })
 })

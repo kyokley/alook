@@ -8,6 +8,7 @@ import { readFileSync } from "node:fs";
 import type { Database } from "../../src/db";
 import * as billing from "../../src/db/queries/billing";
 import { assignUserPlan, getBotCapacitySummary } from "../../src/db/queries/product-plan";
+import { BillingOfferSchema, PublicPricingSchema } from "../../src/billing/billing";
 
 type Statement = { toSQL(): { sql: string }; all(): unknown[]; run(): unknown };
 let sqlite: Sqlite.Database;
@@ -23,6 +24,7 @@ beforeEach(() => {
     INSERT INTO user(id) VALUES ('founder');
   `);
   sqlite.exec(readFileSync(new URL("../../../web/migrations/0098_product_plan_bot_active.sql", import.meta.url), "utf8"));
+  sqlite.exec(readFileSync(new URL("../../../web/migrations/0154_unlimited_free_bots.sql", import.meta.url), "utf8"));
   sqlite.exec("INSERT INTO user(id) VALUES('new-user')");
   sqlite.exec(readFileSync(new URL("../../../web/migrations/0099_billing_founder.sql", import.meta.url), "utf8"));
   createMachinePlanTables(sqlite);
@@ -82,7 +84,7 @@ describe("billing transactional boundaries", () => {
     expect(await billing.applyBillingPlan(db, row, patch, "studio", "confirmed")).toEqual({ applied: false, deactivatedBotIds: [], disconnectedMachines: [] });
     const current = (await billing.getBilling(db, "founder"))!;
     await billing.applyBillingPlan(db, current, { subscription: null }, "free");
-    expect(await getBotCapacitySummary(db, "founder")).toMatchObject({ isFounder: false, plan: { id: "free" }, ownedCount: 12, activeCount: 3 });
+    expect(await getBotCapacitySummary(db, "founder")).toMatchObject({ isFounder: false, plan: { id: "free" }, limit: null, ownedCount: 12, activeCount: 10 });
   });
 
   it("rolls back Founder removal if any later conversion statement fails", async () => {
@@ -94,9 +96,9 @@ describe("billing transactional boundaries", () => {
     expect(await billing.getBilling(db, "founder")).toMatchObject({ revision: row.revision, checkoutAttempt: { id: "confirmed" } });
   });
 
-  it("reads public Free allowance from the active default entitlement without writes", async () => {
+  it("reads public Free unlimited bot allowance from the active default entitlement without writes", async () => {
     const before = sqlite.prepare("SELECT total_changes() AS changes").get();
-    expect(await billing.getDefaultPlanOffer(db)).toEqual({ plan: { id: "free", displayName: "Free" }, botLimit: 3, machineLimit: 1 });
+    expect(await billing.getDefaultPlanOffer(db)).toEqual({ plan: { id: "free", displayName: "Free" }, botLimit: null, machineLimit: 1 });
     expect(sqlite.prepare("SELECT total_changes() AS changes").get()).toEqual(before);
     sqlite.exec("UPDATE product_plan_entitlement SET value_json='7' WHERE plan_id='free' AND entitlement_key='bots.max'");
     expect(await billing.getDefaultPlanOffer(db)).toMatchObject({ botLimit: 7 });
@@ -106,17 +108,28 @@ describe("billing transactional boundaries", () => {
 
   it("backfills only prior House human assignments and keeps later humans Free", async () => {
     expect(await getBotCapacitySummary(db, "founder")).toMatchObject({ isFounder: true, plan: { id: "house" }, limit: 40 });
-    expect(await getBotCapacitySummary(db, "new-user")).toMatchObject({ isFounder: false, plan: { id: "free" }, limit: 3 });
+    expect(await getBotCapacitySummary(db, "new-user")).toMatchObject({ isFounder: false, plan: { id: "free" }, limit: null });
     expect(await billing.ensureBilling(db, "founder")).toBeNull();
   });
 
   it("updates the billing projection, assignment and deterministic overflow atomically", async () => {
     const row = await ownerWithBots();
+    sqlite.exec("UPDATE product_plan_entitlement SET value_json='3' WHERE plan_id='free' AND entitlement_key='bots.max'");
     expect(await billing.applyBillingPlan(db, row, { subscriptionId: "sub1", subscription: snapshot }, "free"))
       .toEqual({ applied: true, deactivatedBotIds: ["bot3", "bot4"], disconnectedMachines: [] });
     expect(await getBotCapacitySummary(db, "new-user")).toMatchObject({ plan: { id: "free" }, ownedCount: 5, activeCount: 3 });
     expect(await billing.getBilling(db, "new-user")).toMatchObject({ revision: 1, subscriptionId: "sub1" });
   });
+
+  it("applies the unlimited Free billing plan without reconciling active bots by count", async () => {
+    const row = await ownerWithBots();
+
+    expect(await billing.applyBillingPlan(db, row, { subscriptionId: "sub-unlimited" }, "free"))
+      .toEqual({ applied: true, deactivatedBotIds: [], disconnectedMachines: [] })
+    expect(await getBotCapacitySummary(db, "new-user")).toMatchObject({
+      plan: { id: "free" }, limit: null, ownedCount: 5, activeCount: 5,
+    })
+  })
 
   it("a stale snapshot loses every statement, including overflow", async () => {
     const old = await ownerWithBots();
@@ -129,6 +142,7 @@ describe("billing transactional boundaries", () => {
 
   it("rolls projection and assignment back when a trailing write fails", async () => {
     const row = await ownerWithBots();
+    sqlite.exec("UPDATE product_plan_entitlement SET value_json='3' WHERE plan_id='free' AND entitlement_key='bots.max'");
     sqlite.exec("CREATE TRIGGER fail_deactivation BEFORE UPDATE OF is_active ON community_bot_binding BEGIN SELECT RAISE(ABORT,'injected'); END;");
     await expect(billing.applyBillingPlan(db, row, { subscriptionId: "sub1" }, "free")).rejects.toThrow("injected");
     expect(await billing.getBilling(db, "new-user")).toMatchObject({ revision: 0, subscriptionId: null });
@@ -166,6 +180,26 @@ describe("billing transactional boundaries", () => {
 });
 
 describe("billing catalog persistence", () => {
+  it("accepts nullable bot quotas while keeping machine quotas finite", () => {
+    expect(BillingOfferSchema.safeParse({
+      priceId: "free", botLimit: null, machineLimit: 1,
+      plan: { id: "free", displayName: "Free" }, unitAmount: 0, currency: "usd",
+      interval: "month", intervalCount: 1,
+    }).success).toBe(true)
+    expect(PublicPricingSchema.safeParse({
+      free: { plan: { id: "free", displayName: "Free" }, botLimit: null, machineLimit: 1 },
+      offers: [],
+    }).success).toBe(true)
+    expect(PublicPricingSchema.safeParse({
+      free: { plan: { id: "free", displayName: "Free" }, botLimit: -1, machineLimit: 1 },
+      offers: [],
+    }).success).toBe(false)
+    expect(PublicPricingSchema.safeParse({
+      free: { plan: { id: "free", displayName: "Free" }, botLimit: null, machineLimit: null },
+      offers: [],
+    }).success).toBe(false)
+  })
+
   it("filters sales catalog while retaining disabled mappings for reconciliation", async () => {
     sqlite.exec("INSERT INTO billing_price(price_id,plan_id,enabled) VALUES('studio-on','studio',1),('house-off','house',0),('free-price','free',1)");
     expect((await billing.listPrices(db)).map((p) => p.priceId)).toEqual(["studio-on"]);

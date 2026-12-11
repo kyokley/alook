@@ -15,6 +15,7 @@ import {
   PAGES_MAX_ENTITLEMENT_KEY,
   type MachineCapacitySummary,
   NonNegativeIntegerEntitlementSchema,
+  BotLimitEntitlementSchema,
   type BotCapacitySummary,
   type PageCapacitySummary,
   type ResolvedProductPlan,
@@ -144,12 +145,12 @@ export async function resolveEntitlementForUser<T>(
 export async function resolveBotsMaxForUser(
   db: Database,
   userId: string,
-): Promise<{ plan: ResolvedProductPlan; value: number; isFounder: boolean }> {
+): Promise<{ plan: ResolvedProductPlan; value: number | null; isFounder: boolean }> {
   return resolveEntitlementForUser(
     db,
     userId,
     BOTS_MAX_ENTITLEMENT_KEY,
-    NonNegativeIntegerEntitlementSchema,
+    BotLimitEntitlementSchema,
   );
 }
 
@@ -230,7 +231,7 @@ export async function getBotCapacitySummary(
 function reconcileActiveBotsBuilder(
   db: Database,
   ownerCondition: SQL<unknown>,
-  botsMax: number | SQL<number>,
+  botsMax: number | null | SQL<number | null>,
 ) {
   const ranked = db.$with("ranked_active_bots").as(
     db
@@ -267,7 +268,7 @@ function reconcileActiveBotsBuilder(
 export function reconcileOwnerActiveBotsBuilder(
   db: Database,
   ownerUserId: string,
-  botsMax: number | SQL<number>,
+  botsMax: number | null | SQL<number | null>,
   guard?: SQL<unknown>,
 ) {
   return reconcileActiveBotsBuilder(db, and(eq(user.ownerUserId, ownerUserId), guard)!, botsMax);
@@ -326,8 +327,16 @@ export function machinesMaxForUserSql(userId: string): SQL<number> {
   ), 0)`;
 }
 
-export function botsMaxForPlanSql(planId: string): SQL<number> {
-  return sql<number>`COALESCE((
+export function botsMaxForPlanSql(planId: string): SQL<number | null> {
+  return sql<number | null>`CASE WHEN EXISTS (
+    SELECT 1
+    FROM product_plan_entitlement entitlement
+    INNER JOIN product_plan plan ON plan.id = entitlement.plan_id
+    WHERE plan.id = ${planId}
+      AND plan.is_active = 1
+      AND entitlement.entitlement_key = ${BOTS_MAX_ENTITLEMENT_KEY}
+      AND json_type(entitlement.value_json) = 'null'
+  ) THEN NULL ELSE COALESCE((
     SELECT CAST(entitlement.value_json AS INTEGER)
     FROM product_plan_entitlement entitlement
     INNER JOIN product_plan plan ON plan.id = entitlement.plan_id
@@ -337,7 +346,7 @@ export function botsMaxForPlanSql(planId: string): SQL<number> {
       AND json_type(entitlement.value_json) = 'integer'
       AND CAST(entitlement.value_json AS INTEGER) >= 0
     LIMIT 1
-  ), 0)`;
+  ), 0) END`;
 }
 
 export function nonFounderCondition(db: Database, userId: string): SQL<unknown> {
@@ -373,11 +382,11 @@ export async function assignUserPlan(
   db: Database,
   userId: string,
   planId: string,
-): Promise<{ plan: ResolvedProductPlan; limit: number; deactivatedBotIds: string[]; disconnectedMachines: DisconnectedMachine[] }> {
+): Promise<{ plan: ResolvedProductPlan; limit: number | null; deactivatedBotIds: string[]; disconnectedMachines: DisconnectedMachine[] }> {
   const resolved = parseStoredEntitlement(
     await resolveStoredEntitlementForPlan(db, planId, BOTS_MAX_ENTITLEMENT_KEY),
     BOTS_MAX_ENTITLEMENT_KEY,
-    NonNegativeIntegerEntitlementSchema,
+    BotLimitEntitlementSchema,
   );
   parseStoredEntitlement(await resolveStoredEntitlementForPlan(db, planId, MACHINES_MAX_ENTITLEMENT_KEY), MACHINES_MAX_ENTITLEMENT_KEY, NonNegativeIntegerEntitlementSchema);
   const guard = and(nonFounderCondition(db, userId), exists(

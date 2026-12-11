@@ -108,13 +108,13 @@ export function BillingContent({ billing }: { billing: BillingController }) {
                 <p className={styles.price}>{formatOffer(offer)}</p>
               </div>
               <div className="flex flex-col gap-2">
-                <p className={styles.limit}>Up to <strong>{offer.botLimit}</strong> active bots</p>
+                <p className={styles.limit}>{offer.botLimit === null ? <strong>Unlimited</strong> : offer.botLimit === undefined ? <strong>—</strong> : <>Up to <strong>{offer.botLimit}</strong></>} active bots</p>
                 <p className={styles.limit}>Up to <strong>{offer.machineLimit}</strong> online machine{offer.machineLimit === 1 ? "" : "s"}</p>
               </div>
               <Button className={styles.action} variant={isCurrent || isScheduled ? "outline" : "default"} onClick={() => chooseOffer(offer)} disabled={billing.isBusy || !currentRead || Boolean(checkoutPending) || isCurrent || isScheduled} data-testid={subscription ? tid.billingChangePlan : tid.billingCheckout} data-price-id={offer.priceId}>
                 {billing.isBusy && !billing.isCancelingChange ? "Opening…" : isScheduled ? "Scheduled" : isCurrent ? "Current plan" : `Choose ${offer.plan.displayName}`}
               </Button>
-              <div className={styles.stub}><span>Alook · {offer.botLimit} bots</span><PlanBotDots count={offer.botLimit} className={styles.botDots} /></div>
+              <div className={styles.stub}><span>Alook · {offer.botLimit === null ? "Unlimited" : offer.botLimit === undefined ? "—" : offer.botLimit} bots</span>{typeof offer.botLimit === "number" && <PlanBotDots count={offer.botLimit} className={styles.botDots} />}</div>
             </article>
           </div>
         })}
@@ -126,12 +126,13 @@ export function BillingContent({ billing }: { billing: BillingController }) {
   </div>
 }
 
-export function BillingSheet({ open, onOpenChange, limit, onViewPlan }: { open: boolean; onOpenChange: (open: boolean) => void; limit: number; onViewPlan: () => void }) {
+export function BillingSheet({ open, onOpenChange, limit, onViewPlan }: { open: boolean; onOpenChange: (open: boolean) => void; limit: number | null | undefined; onViewPlan: () => void }) {
+  const allowance = limit === null ? "unlimited" : limit === undefined ? "still loading" : String(limit)
   return <Dialog open={open} onOpenChange={onOpenChange}>
     <DialogContent className="sm:max-w-md" data-testid="upgrade-plan-modal">
       <DialogHeader>
-        <DialogTitle>Plan limit reached</DialogTitle>
-        <DialogDescription>Your owned bots have reached your plan’s limit of {limit}. You can’t create another bot. Delete bots until you own fewer than {limit} to make room.</DialogDescription>
+        <DialogTitle>{limit === null ? "No bot limit" : limit === undefined ? "Plan limit loading" : "Plan limit reached"}</DialogTitle>
+        <DialogDescription>{limit === null ? "Your plan has unlimited bots, so you can create another bot." : limit === undefined ? "Your plan limit is still loading." : `Your owned bots have reached your plan’s limit of ${allowance}. You can’t create another bot. Delete bots until you own fewer than ${allowance} to make room.`}</DialogDescription>
       </DialogHeader>
       <DialogFooter>
         <Button variant="outline" onClick={() => onOpenChange(false)}>Got it</Button>

@@ -612,7 +612,7 @@ export async function setBotActive(
   }
 
   let capacity = await getBotCapacitySummary(db, ownerId);
-  if (capacity.activeCount >= capacity.limit) return { state: "capacity", capacity };
+  if (capacity.limit !== null && capacity.activeCount >= capacity.limit) return { state: "capacity", capacity };
 
   const cursorCatchup = activationCursorCatchupBuilder(db, botId, ownerId);
   const revision = activationReadStateRevisionBuilder(db, botId, ownerId);

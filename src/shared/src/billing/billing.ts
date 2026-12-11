@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { BotLimitEntitlementSchema } from "./product-entitlements";
 
 export const BillingPlanSchema = z.object({
   id: z.string().min(1),
@@ -7,7 +8,7 @@ export const BillingPlanSchema = z.object({
 
 export const BillingOfferSchema = z.object({
   priceId: z.string().min(1),
-  botLimit: z.number().int().nonnegative(),
+  botLimit: BotLimitEntitlementSchema,
   machineLimit: z.number().int().nonnegative(),
   plan: BillingPlanSchema,
   unitAmount: z.number().int().nonnegative(),
@@ -30,7 +31,7 @@ export const BillingSubscriptionSchema = z.object({
 export const PublicPricingSchema = z.object({
   free: z.object({
     plan: BillingPlanSchema,
-    botLimit: z.number().int().nonnegative(),
+    botLimit: BotLimitEntitlementSchema,
     machineLimit: z.number().int().nonnegative(),
   }),
   offers: z.array(BillingOfferSchema),

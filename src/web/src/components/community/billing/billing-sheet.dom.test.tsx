@@ -59,6 +59,13 @@ describe("billing sheet", () => {
     expect(billing.checkout).toHaveBeenCalledWith("price_a", false, "billing_sheet")
     expect(analytics.cta).not.toHaveBeenCalled()
   })
+  it("shows unlimited bot allowance without passing null into bot-slot artwork", () => {
+    const billing = state({ data: { ...free, offers: [{ ...free.offers[0]!, botLimit: null }] } })
+    const ui = view(billing)
+    expect(ui.getByText((_text, element) => element?.tagName === "P" && element.textContent === "Unlimited active bots")).toBeInTheDocument()
+    expect(ui.getByText("Alook · Unlimited bots")).toBeInTheDocument()
+    expect(ui.queryByRole("img", { name: "null bot slots" })).not.toBeInTheDocument()
+  })
   it("shows Founder paid offers and requires explicit confirmation before checkout", () => {
     const billing = state({ data: { ...free, isFounder: true, plan: { id: "house", displayName: "House" }, offers: [...free.offers, { ...free.offers[0]!, priceId: "price_house", plan: { id: "house", displayName: "House" } }] } })
     const ui = view(billing)
@@ -191,6 +198,18 @@ it("explains ownership limits without promising an upgrade", () => {
   expect(ui.getByRole("button", { name: "Got it" })).toBeInTheDocument()
 })
 
+it("keeps an unloaded bot limit distinct from unlimited", () => {
+  const ui = render(<BillingSheet open onOpenChange={vi.fn()} limit={undefined} onViewPlan={vi.fn()} />)
+  expect(ui.getByText("Your plan limit is still loading.")).toBeInTheDocument()
+  expect(ui.queryByText(/limit of 0/)).not.toBeInTheDocument()
+})
+
+it("does not call a stale unlimited prompt a reached plan limit", () => {
+  const ui = render(<BillingSheet open onOpenChange={vi.fn()} limit={null} onViewPlan={vi.fn()} />)
+  expect(ui.getByText("No bot limit")).toBeInTheDocument()
+  expect(ui.getByText("Your plan has unlimited bots, so you can create another bot.")).toBeInTheDocument()
+})
+
 it("binds a billing CTA to the community owner that handled the click", async () => {
   const client = new QueryClient()
   const registry = createCommunityDbRegistry(client, "billing-owner")
@@ -214,6 +233,7 @@ it("opens the /contact link via Tauri opener instead of raw target=_blank in nat
     configurable: true,
     writable: true,
   })
+
   try {
     const ui = view(state())
     const link = ui.getByRole("link", { name: "Contact us (opens in a new tab)" }) as HTMLAnchorElement

@@ -38,7 +38,7 @@ export async function validateBotConfigurations(db: Database, ownerId: string, b
 
 async function assertCapacity(db: Database, ownerId: string, required: number) {
   const capacity = await getBotCapacitySummary(db, ownerId)
-  const available = Math.max(0, capacity.limit - capacity.ownedCount)
+  const available = capacity.limit === null ? required : Math.max(0, capacity.limit - capacity.ownedCount)
   if (available < required) throw new BotCreationError("BOT_LIMIT_REACHED", "Not enough bot slots for this request", 409, { required, available, plan: capacity.plan.id, limit: capacity.limit, ownedCount: capacity.ownedCount, activeCount: capacity.activeCount })
 }
 

@@ -7,8 +7,9 @@ import type { BotCapacitySummary } from "@/hooks/community/use-bots"
 export function BotActiveSummary({ summary, isFounder = false, onViewPlan }: { summary: BotCapacitySummary | null; isFounder?: boolean; onViewPlan?: () => void }) {
   const active = summary?.activeCount ?? 0
   const total = summary?.ownedCount ?? 0
-  const limit = summary?.limit ?? 0
-  const percent = limit > 0 ? Math.min(100, Math.max(0, active / limit * 100)) : 0
+  const limit = summary?.limit
+  const percent = limit !== null && limit !== undefined && limit > 0 ? Math.min(100, Math.max(0, active / limit * 100)) : 0
+  const allowance = limit === null ? "unlimited" : limit === undefined ? "loading" : String(limit)
   return (
     <Popover>
       <PopoverTrigger
@@ -19,7 +20,7 @@ export function BotActiveSummary({ summary, isFounder = false, onViewPlan }: { s
             type="button"
             data-testid={tid.myBotsPlanSummary}
             disabled={!summary}
-            aria-label={summary ? `Active Bots: ${active} of ${summary.limit} allowed, ${total} owned, ${isFounder ? "Founder" : summary.plan.displayName} plan` : "Active Bots loading"}
+            aria-label={summary ? limit === null ? `Active Bots: ${active} active, unlimited, ${total} owned, ${isFounder ? "Founder" : summary.plan.displayName} plan` : `Active Bots: ${active} of ${allowance} allowed, ${total} owned, ${isFounder ? "Founder" : summary.plan.displayName} plan` : "Active Bots loading"}
             className="flex min-h-11 w-fit items-center gap-2 rounded-sm text-sm text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-6"
           >
             Active Bots
@@ -36,8 +37,8 @@ export function BotActiveSummary({ summary, isFounder = false, onViewPlan }: { s
             <span className="text-sm font-medium">Active bots</span>
             <span className="font-brand text-xl font-bold leading-none">{isFounder ? "Founder" : summary?.plan.displayName}</span>
           </div>
-          <p className="text-2xl font-semibold leading-none tracking-tight tabular-nums" aria-label={`${active} of ${limit} active bot slots used`}>
-            {active}<span className="text-lg font-normal text-muted-foreground"> / {limit}</span>
+          <p className="text-2xl font-semibold leading-none tracking-tight tabular-nums" aria-label={limit === null ? `${active} active bots; unlimited capacity` : `${active} of ${allowance} active bot slots used`}>
+            {active}<span className="text-lg font-normal text-muted-foreground"> / {limit === null ? "Unlimited" : allowance}</span>
           </p>
           <p className="text-sm text-muted-foreground">{total} bots owned</p>
           {onViewPlan && <PopoverClose onClick={onViewPlan} render={<Button variant="ghost" size="sm" className="-mx-2 min-h-11 justify-between sm:min-h-8" />}>View plan<ArrowRight className="size-3.5" /></PopoverClose>}

@@ -20,6 +20,7 @@ export const EntitlementValueSchema: z.ZodType<EntitlementValue> = z.lazy(() =>
 );
 
 export const NonNegativeIntegerEntitlementSchema = z.number().int().nonnegative();
+export const BotLimitEntitlementSchema = NonNegativeIntegerEntitlementSchema.nullable();
 
 export const BOTS_MAX_ENTITLEMENT_KEY = "bots.max";
 export const MACHINES_MAX_ENTITLEMENT_KEY = "machines.max";
@@ -41,7 +42,7 @@ export type ResolvedProductPlan = {
 export type BotCapacitySummary = {
   isFounder: boolean;
   plan: ResolvedProductPlan;
-  limit: number;
+  limit: number | null;
   ownedCount: number;
   activeCount: number;
 };

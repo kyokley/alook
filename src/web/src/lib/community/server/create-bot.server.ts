@@ -23,7 +23,7 @@ export async function createBotForUser(req: NextRequest, ctx: ResourceCreationCo
   const db = getPrimaryDb(ctx.env.DB)
 
   let capacity = await queries.productPlan.getBotCapacitySummary(db, ctx.userId)
-  if (capacity.ownedCount >= capacity.limit) {
+  if (capacity.limit !== null && capacity.ownedCount >= capacity.limit) {
     return writeJSON({
       error: "BOT_LIMIT_REACHED",
       plan: capacity.plan.id,

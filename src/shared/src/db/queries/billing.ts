@@ -207,7 +207,7 @@ export async function applyBillingPlan(
     .innerJoin(productPlanEntitlement, and(eq(productPlanEntitlement.planId, productPlan.id), eq(productPlanEntitlement.entitlementKey, "bots.max")))
     .innerJoin(machineEntitlement, and(eq(machineEntitlement.planId, productPlan.id), eq(machineEntitlement.entitlementKey, "machines.max")))
     .where(and(eq(productPlan.id, planId), eq(productPlan.isActive, true))).limit(1);
-  if (typeof available[0]?.value !== "number" || !Number.isInteger(available[0].value) || available[0].value < 0) {
+  if (available[0]?.value !== null && (typeof available[0]?.value !== "number" || !Number.isInteger(available[0].value) || available[0].value < 0)) {
     throw new Error("BILLING_PLAN_UNAVAILABLE");
   }
   if (typeof available[0]?.machineValue !== "number" || !Number.isInteger(available[0].machineValue) || available[0].machineValue < 0) throw new Error("BILLING_PLAN_UNAVAILABLE");
@@ -235,7 +235,7 @@ export async function applyBillingPlan(
     exists(db.select({ id: productPlan.id }).from(productPlan).innerJoin(productPlanEntitlement, and(
       eq(productPlanEntitlement.planId, productPlan.id), eq(productPlanEntitlement.entitlementKey, "bots.max"),
     )).where(and(eq(productPlan.id, planId), eq(productPlan.isActive, true),
-      sql`json_type(${productPlanEntitlement.valueJson}) = 'integer' AND CAST(${productPlanEntitlement.valueJson} AS INTEGER) >= 0`,
+      sql`(json_type(${productPlanEntitlement.valueJson}) = 'null' OR (json_type(${productPlanEntitlement.valueJson}) = 'integer' AND CAST(${productPlanEntitlement.valueJson} AS INTEGER) >= 0))`,
     ))),
   )).returning({ userId: userBilling.userId });
   const assignment = assignUserPlanBuilder(db, current.userId, planId, guard);

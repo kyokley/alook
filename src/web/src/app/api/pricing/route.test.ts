@@ -52,6 +52,21 @@ describe("public pricing", () => {
     expect(await (await request()).json()).toMatchObject({ free: { botLimit: 5, machineLimit: 1, plan: { id: "starter" } }, offers: [{ botLimit: 17, machineLimit: 5, unitAmount: 3100, currency: "eur", interval: "year", intervalCount: 2, plan: { id: "new-plan" } }] })
   })
 
+  it("preserves an unlimited free bot quota and finite machine limit", async () => {
+    mocked.getDefaultPlanOffer.mockResolvedValue({
+      plan: { id: "free", displayName: "Free" },
+      botLimit: null,
+      machineLimit: 1,
+    })
+
+    const response = await request()
+
+    expect(response.status).toBe(200)
+    expect(await response.json()).toMatchObject({
+      free: { botLimit: null, machineLimit: 1 },
+    })
+  })
+
   it.each([
     { active: false }, { recurring: null }, { type: "one_time" }, { unit_amount: null },
     { product: { active: false } }, { product: { deleted: true } },

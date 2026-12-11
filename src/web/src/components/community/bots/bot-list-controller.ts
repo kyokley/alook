@@ -131,7 +131,7 @@ export function useBotListController(): BotListController {
     : null
   const canShowLimit = planSummary !== null
   const isAtCapacity = Boolean(
-    planSummary && planSummary.ownedCount >= planSummary.limit,
+    planSummary && planSummary.limit !== null && planSummary.ownedCount >= planSummary.limit,
   )
   const isCreateDisabled = isAtCapacity
 

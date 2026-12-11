@@ -304,6 +304,20 @@ describe("POST /api/community/bots — model", () => {
     expect(mockCreateBot).not.toHaveBeenCalled()
   })
 
+  it("creates a free-plan bot when the unlimited owner already has more than three", async () => {
+    mockGetBotCapacitySummary.mockResolvedValue({
+      plan: { id: "free", displayName: "Free" },
+      limit: null,
+      ownedCount: 7,
+      activeCount: 7,
+    })
+
+    const res = await POST(postReq(base()), ctx)
+
+    expect(res.status).toBe(201)
+    expect(mockCreateBot).toHaveBeenCalledOnce()
+  })
+
   it("maps the database race backstop to a fresh capacity conflict", async () => {
     mockCreateBot.mockRejectedValue(new Error("BOT_ENTITLEMENT_LIMIT_REACHED"))
     mockGetBotCapacitySummary
